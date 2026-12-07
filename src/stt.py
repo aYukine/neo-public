@@ -66,22 +66,34 @@ class Segmenter:
         return audio if voiced >= self.min_speech else None     # too short: a cough or click
 
 class Ears:
-    def __init__(self, on_heard, is_speaking=lambda: False):
+    def __init__(self, on_heard, is_speaking=lambda: False, on_hearing=lambda active: None):
         from faster_whisper import WhisperModel
         self.on_heard, self.is_speaking = on_heard, is_speaking
         self.vad, self.segmenter = VoiceDetector(), Segmenter()
         self.whisper = WhisperModel("base.en", device="cpu", compute_type="int8", download_root="models/asr")
         self.sentences = queue.Queue()
         self.deaf_until = 0.0
+        self.enabled = True
+        self.on_hearing = on_hearing 
 
     def start(self):
         def callback(indata, frames, time_info, status):      # the sound card calls this every 32 ms
             frame = indata[:, 0].copy()
             if self.is_speaking():
                 self.deaf_until = time.time() + 0.4           # and a little after, for the echo
-            if time.time() < self.deaf_until:
+
+            if not self.enabled or time.time() < self.deaf_until:   # mic off, or Neo is talking
+                if self.segmenter.talking:
+                    self.on_hearing(False)                    # tell the page we stopped listening
                 self.segmenter.talking = False
                 return
+            
+            was_talking = self.segmenter.talking
+            sentence = self.segmenter.feed(frame, self.vad(frame))
+            
+            if self.segmenter.talking != was_talking:
+                self.on_hearing(self.segmenter.talking) 
+
             sentence = self.segmenter.feed(frame, self.vad(frame))
             if sentence is not None:
                 self.sentences.put(sentence)

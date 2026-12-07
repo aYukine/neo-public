@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo</title>
+<style>
+  :root { --eye: #79e2ff; --glow: rgba(121, 226, 255, .55); }
+  html, body { margin: 0; height: 100%; background: #07080a; color: #eceae4; overflow: hidden;
+               font: 15px system-ui, sans-serif; }
+  .stage { position: absolute; inset: 0; display: grid; place-items: center; }
+  svg { width: min(80vw, 120vh); margin-top: -10vh; overflow: visible; }
+
+  /* eye parts: every part eases when its transform changes */
+  .glow { filter: drop-shadow(0 0 6px var(--glow)) drop-shadow(0 0 18px var(--glow)); transition: opacity .6s; }
+  .ball { fill: var(--eye); }
+  .look, .tilt, .eye, .blink, .talk, .lidT, .lidB { transform-box: view-box; transition: transform .28s cubic-bezier(.3,.7,.3,1); }
+  .tilt { transform-origin: 200px 110px; }
+  .lidT, .lidB { transform-box: fill-box; }
+  .lidT { transform-origin: 50% 100%; } .lidB { transform-origin: 50% 0%; }
+  .blink { transition: transform .07s ease-in; }
+  .blinking .blink { transform: scaleY(.08); }
+
+  /* states */
+  [data-state="hearing"] .eye { transform: scale(1.08); }
+  [data-state="thinking"] .lidT { transform: translateY(20px); }
+  [data-state="speaking"] .talk { animation: talk .42s ease-in-out infinite alternate; }
+  @keyframes talk { to { transform: scaleY(.93) translateY(2px); } }
+  [data-state="sleepy"] .lidT { transform: translateY(62px); }
+  [data-state="off"] .lidT { transform: translateY(102px); }
+  [data-state="off"] .glow { opacity: .35; }
+
+  /* moods */
+  [data-mood="happy"] .lidB { transform: translateY(-62px); }
+  [data-mood="sad"] .lidL { transform: translateY(26px) rotate(-16deg); }
+  [data-mood="sad"] .lidR { transform: translateY(26px) rotate(16deg); }
+  [data-mood="surprised"] .eye { transform: scale(1.18); }
+  [data-mood="curious"] .tilt { transform: rotate(-7deg); }
+
+  /* subtitles */
+  .subs { position: absolute; left: 50%; bottom: 16vh; transform: translateX(-50%); width: 86vw; text-align: center; }
+  .subs p { margin: .3em 0; transition: opacity .35s; }
+  #said { font-size: clamp(20px, 3.4vw, 42px); font-weight: 600; text-shadow: 0 2px 12px #000; }
+  #you { font-size: clamp(14px, 1.8vw, 20px); color: #8d8a83; font-style: italic; }
+  .gone { opacity: 0; }
+
+  /* the control bar */
+  .bar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 6px;
+         align-items: center; padding: 8px; background: #121418cc; border: 1px solid #24272e; border-radius: 999px;
+         transition: opacity .4s; }
+  :fullscreen .bar { opacity: 0; }                 /* hidden in fullscreen... */
+  :fullscreen .bar:hover { opacity: 1; }           /* ...until the mouse comes near */
+  button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid #24272e;
+           border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--eye); border-color: var(--eye); color: #04232b; font-weight: 600; }
+  input { font: inherit; color: inherit; background: #0c0d10; border: 1px solid #24272e; border-radius: 999px;
+          padding: 6px 12px; width: 220px; }
+</style>
+</head>
+<body>
+<div class="stage" id="face" data-state="off" data-mood="neutral">
+  <svg viewBox="0 0 400 220">
+    <defs>  <!-- eyelids: black shapes in a mask cut into the eye -->
+      <mask id="maskL" maskUnits="userSpaceOnUse" x="-90" y="-100" width="180" height="200">
+        <rect x="-90" y="-100" width="180" height="200" fill="#fff"/>
+        <rect class="lidT lidL" x="-75" y="-215" width="150" height="160" fill="#000"/>
+        <ellipse class="lidB" cx="0" cy="125" rx="47" ry="70" fill="#000"/>
+      </mask>
+      <mask id="maskR" maskUnits="userSpaceOnUse" x="-90" y="-100" width="180" height="200">
+        <rect x="-90" y="-100" width="180" height="200" fill="#fff"/>
+        <rect class="lidT lidR" x="-75" y="-215" width="150" height="160" fill="#000"/>
+        <ellipse class="lidB" cx="0" cy="125" rx="47" ry="70" fill="#000"/>
+      </mask>
+    </defs>
+    <g class="tilt"><g class="look" id="look"><g class="glow">
+      <g transform="translate(128 110)"><g class="eye"><g class="blink"><g class="talk">
+        <rect class="ball" x="-40" y="-55" width="80" height="110" rx="28" mask="url(#maskL)"/></g></g></g></g>
+      <g transform="translate(272 110)"><g class="eye"><g class="blink"><g class="talk">
+        <rect class="ball" x="-40" y="-55" width="80" height="110" rx="28" mask="url(#maskR)"/></g></g></g></g>
+    </g></g></g>
+  </svg>
+  <div class="subs"><p id="you" class="gone"></p><p id="said" class="gone"></p></div>
+</div>
+
+<div class="bar">
+  <button data-set="mic">Mic</button>
+  <button data-set="voice">Voice</button>
+  <button data-set="short">Short</button>
+  <form id="say"><input id="text" placeholder="Type to Neo…" autocomplete="off"></form>
+  <button id="full">⛶ Fullscreen</button>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const face = $("face");
+let state = {}, connected = false, mood = "neutral", moodUntil = 0, glance = [0, 0];
+
+// which expression to show, from the state Python sends
+function faceState() {
+  if (!connected) return "off";
+  if (state.speaking) return "speaking";
+  if (state.thinking) return "thinking";
+  if (state.hearing) return "hearing";
+  return state.mic === false ? "sleepy" : "idle";
+}
+function render() {
+  const s = faceState();
+  face.dataset.state = s;
+  face.dataset.mood = (s === "speaking" || Date.now() < moodUntil) ? mood : "neutral";
+  const [x, y] = s === "thinking" ? [-22, -16] : s === "idle" ? glance : [0, 0];   // thinking looks up and away
+  $("look").style.transform = `translate(${x}px, ${y}px)`;
+  for (const b of document.querySelectorAll("[data-set]"))
+    b.setAttribute("aria-pressed", String(!!state[b.dataset.set]));                  // light up the switches
+}
+
+// life: blink every few seconds, glance around now and then
+(function blink() {
+  if (faceState() !== "off") { face.classList.add("blinking"); setTimeout(() => face.classList.remove("blinking"), 110); }
+  setTimeout(blink, 2600 + Math.random() * 3800);
+})();
+(function look() {
+  glance = Math.random() < 0.45 ? [0, 0] : [(Math.random() * 2 - 1) * 26, (Math.random() * 2 - 1) * 12];
+  render();
+  setTimeout(look, 1800 + Math.random() * 3200);
+})();
+
+// subtitles: show, then fade after enough time to read
+function show(id, text, ms) {
+  const el = $(id);
+  el.textContent = (id === "you" ? "you: " : "") + text;
+  el.classList.remove("gone");
+  clearTimeout(el.timer);
+  el.timer = setTimeout(() => el.classList.add("gone"), ms);
+}
+
+// the live line from Python
+const events = new EventSource("/events");
+events.onopen = () => { connected = true; render(); };
+events.onerror = () => { connected = false; render(); };
+events.onmessage = (e) => {
+  const ev = JSON.parse(e.data);
+  if (ev.type === "snapshot") state = ev.state;
+  else if (ev.type === "state") Object.assign(state, ev);
+  else if (ev.type === "subtitle") {
+    mood = ev.mood; moodUntil = Date.now() + 2200;
+    show("said", ev.text, Math.max(3000, ev.text.split(" ").length * 450));
+  }
+  else if (ev.type === "heard") show("you", ev.text, 5000);
+  connected = true;
+  render();
+};
+
+// your clicks go back to Python
+const post = (url, body) => fetch(url, { method: "POST", body: JSON.stringify(body) });
+for (const b of document.querySelectorAll("[data-set]"))
+  b.onclick = () => post("/set", { name: b.dataset.set, value: !state[b.dataset.set] });
+$("say").onsubmit = (e) => { e.preventDefault(); post("/say", { text: $("text").value }); $("text").value = ""; };
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+</script>
+</body>
+</html>

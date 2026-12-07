@@ -1,7 +1,19 @@
 name: Neo
-style: normal                   # normal | short
+style: normal                 # normal | short
 
 llm:
   url: http://127.0.0.1:8080
-  max_tokens: 160               # how long can neo reply
-  temperature: 0.7              # randomness in reply
+  max_tokens: 160
+  temperature: 0.7
+
+voice:
+  english_voice: am_michael   # try am_puck, af_heart, bm_george...
+  speed: 1.0
+
+camera:
+  enabled: true
+  device: 0
+
+web:
+  host: 127.0.0.1             # 0.0.0.0 = your phone can open it too (anyone on your Wi-Fi!)
+  port: 8090
