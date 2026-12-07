@@ -35,8 +35,8 @@ def sentences(pieces):
 class Brain:
     def __init__(self, cfg: dict):
         self.cfg, self.llm = cfg, cfg["llm"]
-        self.identity = (Path(cfg["root"]) / "persona.md").read_text(encoding="utf-8").strip()
-        self.history: list[dict] = []        # the conversation so far: {"role": "user"/"assistant", ...}
+        self.identity = (Path(cfg["root"]) / "persona.md").read_text(encoding="utf-8").replace("{name}", cfg["name"]).strip()
+        self.history: list[dict] = []        # the conversation history
         self.style = cfg["style"]
         self.stopped = False
 
