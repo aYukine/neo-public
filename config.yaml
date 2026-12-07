@@ -1,0 +1,7 @@
+name: Neo
+style: normal                   # normal | short
+
+llm:
+  url: http://127.0.0.1:8080
+  max_tokens: 160               # how long can neo reply
+  temperature: 0.7              # randomness in reply
