@@ -3,6 +3,10 @@ style: normal                 # normal | short
 
 llm:
   url: http://127.0.0.1:8080
+  server: third-party/llama.cpp/build/bin/llama-server
+  model: models/llm/model.gguf
+  gpu_layers: 99                # all layers on the GPU; lower it if you run out of GPU memory
+  context: 4096
   max_tokens: 160
   temperature: 0.7
 

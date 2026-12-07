@@ -1,3 +1,5 @@
 models
 venv/
 __pycache__/
+config.local.yaml
+llm-server.log
