@@ -1,1 +1,5 @@
 pyyaml          # config.yaml
+numpy
+kokoro-onnx
+onnxruntime
+sounddevice
