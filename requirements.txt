@@ -3,3 +3,5 @@ numpy
 kokoro-onnx
 onnxruntime
 sounddevice
+faster-whisper
+opencv-python

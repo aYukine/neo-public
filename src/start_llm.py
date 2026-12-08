@@ -23,8 +23,8 @@ def start_llm(cfg):
         [str(server), "-m", llm["model"], "--port", port,
          "-ngl", str(llm["gpu_layers"]), "-c", str(llm["context"]), "--jinja"],
         stdout=open("llm-server.log", "w"), stderr=subprocess.STDOUT,
-        env={**os.environ, "LD_LIBRARY_PATH": str(server.resolve().parent)})   # its libraries sit next to it
-    ...                                                         # (the waiting part, unchanged)
+        env={**os.environ, "LD_LIBRARY_PATH": str(server.resolve().parent)})
+
     print("starting the LLM ...", end="", flush=True)
     while not llm_ready(cfg["llm"]["url"]):
         if process.poll() is not None:                # it died: the reason is in the log

@@ -3,3 +3,5 @@ venv/
 __pycache__/
 config.local.yaml
 llm-server.log
+.venv/
+third-party/
