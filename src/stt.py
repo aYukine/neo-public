@@ -94,7 +94,6 @@ class Ears:
             if self.segmenter.talking != was_talking:
                 self.on_hearing(self.segmenter.talking) 
 
-            sentence = self.segmenter.feed(frame, self.vad(frame))
             if sentence is not None:
                 self.sentences.put(sentence)
 
