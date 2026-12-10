@@ -15,8 +15,8 @@ your webcam and comment on what it notices.
 ## Install
 
 ```bash
-git clone <repo-url> neo
-cd neo
+git clone https://github.com/aYukine/neo-public
+cd neo-public
 ./install.sh
 ```
 
